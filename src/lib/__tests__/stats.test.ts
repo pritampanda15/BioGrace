@@ -17,20 +17,7 @@ import {
   computeROCCurves,
   fitDoseResponse4PL,
 } from '../bioAnalytics';
-import {
-  detectBestPlotForCsv,
-  parseDCCMTable,
-  parseDelimitedText,
-  parseFELRows,
-  parsePCA3DRows,
-} from '../csvParser';
-import {
-  computeFelFromTrajectory,
-  generateDemoDCCMData,
-  generateDemoFELData,
-  generateDemoPCA3DData,
-  project3DPoint,
-} from '../mdAnalytics';
+import { detectBestPlotForCsv, parseDelimitedText } from '../csvParser';
 import {
   analyzeTimeCourse,
   calculateSampleSizeAndPower,
@@ -355,51 +342,5 @@ describe('BioGrace v2.0 Complete Suite Analytics, Preflight & TIFF', () => {
       const table = parseDelimitedText(fs.readFileSync(path.join(jDir, fname), 'utf8'));
       expect(detectJournalCaseForCsv(table)).toBe(expected);
     }
-  });
-
-  it('3D FEL Boltzmann KDE computes ΔG = 0 global minimum and detects conformational basins', () => {
-    const demoFel = generateDemoFELData();
-    expect(demoFel.minG).toBe(0);
-    expect(demoFel.maxG).toBeGreaterThan(8);
-    expect(demoFel.basins.length).toBeGreaterThanOrEqual(2);
-    expect(demoFel.basins[0].dg).toBeCloseTo(0, 1);
-
-    // Raw trajectory (PC1, PC2) -> Boltzmann KDE FEL
-    const traj = [
-      ...Array.from({ length: 40 }, (_, i) => ({ x: -1.5 + (i % 5) * 0.08, y: -1.0 + (i % 4) * 0.08 })),
-      ...Array.from({ length: 20 }, (_, i) => ({ x: 1.5 + (i % 5) * 0.08, y: 1.0 + (i % 4) * 0.08 })),
-    ];
-    const fel = computeFelFromTrajectory(traj, 20, 300);
-    expect(fel.xVals).toHaveLength(20);
-    expect(Math.min(...fel.zGrid.flat())).toBeCloseTo(0, 2);
-    expect(fel.basins.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('3D PCA projection & DCCM symmetry + CSV auto-routing work accurately', () => {
-    const p3 = project3DPoint(1, 0, 0, -35, 25, 400, 300, 150);
-    expect(Number.isFinite(p3.sx)).toBe(true);
-    expect(Number.isFinite(p3.sy)).toBe(true);
-
-    const pca3 = generateDemoPCA3DData();
-    expect(pca3.rows.length).toBe(102);
-
-    const dccm = generateDemoDCCMData();
-    expect(dccm.matrix.length).toBe(40);
-    expect(dccm.matrix[0][0]).toBe(1);
-    expect(dccm.matrix[5][12]).toBe(dccm.matrix[12][5]); // Symmetric!
-
-    // CSV routing & parsing for sample_fel_3d, sample_pca_3d, sample_dccm_matrix
-    const examplesDir = path.resolve(process.cwd(), 'examples');
-    const felTable = parseDelimitedText(fs.readFileSync(path.join(examplesDir, 'sample_fel_3d.csv'), 'utf8'));
-    expect(detectBestPlotForCsv(felTable, 'volcano', 'plotter')).toBe('fel-3d');
-    expect(parseFELRows(felTable)?.xVals.length).toBe(5);
-
-    const pcaTable = parseDelimitedText(fs.readFileSync(path.join(examplesDir, 'sample_pca_3d.csv'), 'utf8'));
-    expect(detectBestPlotForCsv(pcaTable, 'volcano', 'plotter')).toBe('pca-3d');
-    expect(parsePCA3DRows(pcaTable).length).toBe(15);
-
-    const dccmTable = parseDelimitedText(fs.readFileSync(path.join(examplesDir, 'sample_dccm_matrix.csv'), 'utf8'));
-    expect(detectBestPlotForCsv(dccmTable, 'volcano', 'plotter')).toBe('dccm');
-    expect(parseDCCMTable(dccmTable)?.residues.length).toBe(8);
   });
 });

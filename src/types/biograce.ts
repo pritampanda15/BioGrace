@@ -15,10 +15,7 @@ export type DEPlotType =
   | 'survival'
   | 'forest'
   | 'roc'
-  | 'correlation'
-  | 'fel-3d'
-  | 'pca-3d'
-  | 'dccm';
+  | 'correlation';
 
 export type StatsPlotType = 'raincloud' | 'box-beeswarm' | 'paired-slope' | 'barplot-trap';
 

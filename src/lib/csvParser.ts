@@ -16,13 +16,6 @@ import type {
   PCASampleRow,
   PseudotimeGeneSeries,
 } from './advancedDemoData';
-import {
-  computeFelFromTrajectory,
-  detectFelMinima,
-  type DCCMData,
-  type FELGridData,
-  type PCA3DPoint,
-} from './mdAnalytics';
 
 export interface ParsedTable {
   headers: string[];
@@ -448,31 +441,8 @@ export function detectBestPlotForCsv(
   if (has(['umap_1', 'umap1']) && has(['umap_2', 'umap2'])) return 'umap';
   if (has(['tsne_1', 'tsne1']) && has(['tsne_2', 'tsne2'])) return 'tsne';
 
-  // 2. 3D Free Energy Landscape (FEL): explicit free energy column OR RMSD + Rg trajectory
-  if (
-    has(['dg', 'delta_g', 'free_energy', 'gibbs', 'energy', 'fel']) &&
-    has(['pc1', 'pc_1', 'rmsd', 'cv1', 'x'])
-  ) {
-    return 'fel-3d';
-  }
-  if (has(['rmsd']) && has(['rg', 'gyration'])) return 'fel-3d';
-
-  // 3. 3D PCA (PC1 + PC2 + PC3) vs 2D PCA (PC1 + PC2)
-  if (has(['pc1', 'pc_1']) && has(['pc2', 'pc_2']) && has(['pc3', 'pc_3'])) return 'pca-3d';
+  // 2. PCA coordinates
   if (has(['pc1', 'pc_1']) && has(['pc2', 'pc_2'])) return 'pca';
-
-  // 4. DCCM (Dynamic Cross-Correlation Matrix: long pair format OR square [-1, 1] matrix)
-  if (has(['res_i', 'residue_i']) && has(['res_j', 'residue_j']) && has(['corr', 'cij', 'c_ij', 'dccm'])) {
-    return 'dccm';
-  }
-  if (table.headers.length >= 6 && table.rows.length >= 5) {
-    const restCols = table.headers.slice(1);
-    const isSquareish = Math.abs(restCols.length - table.rows.length) <= 1;
-    const sampleVals = restCols.slice(0, 6).flatMap((c) => table.rows.slice(0, 6).map((r) => Number(r[c])));
-    const allInUnit = sampleVals.every((v) => Number.isFinite(v) && v >= -1.01 && v <= 1.01);
-    const diagOne = Math.abs(Number(table.rows[0]?.[restCols[0]]) - 1) < 0.05;
-    if (isSquareish && allInUnit && diagOne) return 'dccm';
-  }
 
   // 3. Survival (Kaplan-Meier)
   if (has(['time', 'months', 'days', 'os_time', 'pfs']) && has(['event', 'status', 'death', 'os_event'])) {
@@ -542,160 +512,4 @@ export function detectBestPlotForCsv(
   }
 
   return currentStudio === 'stats' ? 'stats-tidy' : currentPlot;
-}
-
-/** Parse 3D Free Energy Landscape CSV (either precomputed x,y,dG grid OR raw PC1,PC2 / RMSD,Rg trajectory) */
-export function parseFELRows(table: ParsedTable): FELGridData | null {
-  const { headers, rows } = table;
-  const xCol = findColumn(headers, ['pc1', 'pc_1', 'rmsd', 'cv1', 'x']) ?? headers[0];
-  const yCol = findColumn(headers, ['pc2', 'pc_2', 'rg', 'gyration', 'cv2', 'y']) ?? headers[1];
-  const gCol = findColumn(headers, ['dg', 'delta_g', 'free_energy', 'gibbs', 'energy', 'fel', 'z']);
-
-  if (!gCol) {
-    const pts = rows
-      .map((r) => ({ x: Number(r[xCol]), y: Number(r[yCol]) }))
-      .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
-    if (pts.length < 6) return null;
-    return computeFelFromTrajectory(pts, 24, 300, xCol, yCol);
-  }
-
-  const triples = rows
-    .map((r) => ({ x: Number(r[xCol]), y: Number(r[yCol]), g: Number(r[gCol]) }))
-    .filter((t) => Number.isFinite(t.x) && Number.isFinite(t.y) && Number.isFinite(t.g));
-  if (triples.length < 9) return null;
-
-  const uniqueX = [...new Set(triples.map((t) => t.x))].sort((a, b) => a - b);
-  const uniqueY = [...new Set(triples.map((t) => t.y))].sort((a, b) => a - b);
-
-  // If data is already a clean regular grid (>= 4x4), map directly; otherwise bin onto a 20x20 surface
-  if (uniqueX.length >= 4 && uniqueY.length >= 4 && uniqueX.length <= 40 && uniqueY.length <= 40) {
-    const minRawG = Math.min(...triples.map((t) => t.g));
-    const maxRawG = Math.max(...triples.map((t) => t.g)) - minRawG;
-    const map = new Map<string, number>();
-    for (const t of triples) map.set(`${t.x}|||${t.y}`, t.g - minRawG);
-    const zGrid = uniqueY.map((yv) =>
-      uniqueX.map((xv) => map.get(`${xv}|||${yv}`) ?? maxRawG)
-    );
-    const basins = detectFelMinima(uniqueX, uniqueY, zGrid);
-    return {
-      xVals: uniqueX,
-      yVals: uniqueY,
-      zGrid,
-      minG: 0,
-      maxG: Math.max(1e-6, ...zGrid.flat()),
-      xAxisName: xCol,
-      yAxisName: yCol,
-      zUnit: 'kJ/mol',
-      temperatureK: 300,
-      basins,
-    };
-  }
-
-  // Fallback for irregular scattered (x, y, dG): inverse-distance interpolation onto 20x20 grid
-  const N = 20;
-  const minX = uniqueX[0];
-  const maxX = uniqueX[uniqueX.length - 1];
-  const minY = uniqueY[0];
-  const maxY = uniqueY[uniqueY.length - 1];
-  const minRawG = Math.min(...triples.map((t) => t.g));
-  const xVals = Array.from({ length: N }, (_, i) => minX + (i / (N - 1)) * (maxX - minX || 1));
-  const yVals = Array.from({ length: N }, (_, i) => minY + (i / (N - 1)) * (maxY - minY || 1));
-  const zGrid = yVals.map((gy) =>
-    xVals.map((gx) => {
-      let wSum = 0;
-      let vSum = 0;
-      for (const t of triples) {
-        const d2 = ((gx - t.x) / (maxX - minX || 1)) ** 2 + ((gy - t.y) / (maxY - minY || 1)) ** 2 + 1e-4;
-        const w = 1 / (d2 * d2);
-        wSum += w;
-        vSum += w * (t.g - minRawG);
-      }
-      return Number((vSum / (wSum || 1)).toFixed(3));
-    })
-  );
-  const basins = detectFelMinima(xVals, yVals, zGrid);
-  return {
-    xVals,
-    yVals,
-    zGrid,
-    minG: 0,
-    maxG: Math.max(1e-6, ...zGrid.flat()),
-    xAxisName: xCol,
-    yAxisName: yCol,
-    zUnit: 'kJ/mol',
-    temperatureK: 300,
-    basins,
-  };
-}
-
-/** Parse 3D PCA CSV (sample/frame, group/state, PC1, PC2, PC3) */
-export function parsePCA3DRows(table: ParsedTable): PCA3DPoint[] {
-  const { headers, rows } = table;
-  const pc1Col = findColumn(headers, ['pc1', 'pc_1', 'dim1', 'x']) ?? headers[1];
-  const pc2Col = findColumn(headers, ['pc2', 'pc_2', 'dim2', 'y']) ?? headers[2];
-  const pc3Col = findColumn(headers, ['pc3', 'pc_3', 'dim3', 'z']) ?? headers[3];
-  const groupCol = findColumn(headers, ['group', 'state', 'condition', 'cluster', 'trajectory']) ?? headers[0];
-  const idCol = findColumn(headers, ['frame', 'sample', 'id', 'name']) ?? headers[0];
-
-  return rows
-    .map((r, i) => ({
-      id: (r[idCol] ?? `F${i + 1}`).trim(),
-      group: (r[groupCol] ?? 'Ensemble').trim(),
-      pc1: Number(r[pc1Col]),
-      pc2: Number(r[pc2Col]),
-      pc3: Number(r[pc3Col]),
-    }))
-    .filter((r) => Number.isFinite(r.pc1) && Number.isFinite(r.pc2) && Number.isFinite(r.pc3));
-}
-
-/** Parse DCCM CSV in either Bio3D square N×N matrix format OR long pair (res_i, res_j, corr) format */
-export function parseDCCMTable(table: ParsedTable): DCCMData | null {
-  const { headers, rows } = table;
-  if (headers.length < 3 || rows.length === 0) return null;
-
-  const riCol = findColumn(headers, ['res_i', 'residue_i', 'i']);
-  const rjCol = findColumn(headers, ['res_j', 'residue_j', 'j']);
-  const cCol = findColumn(headers, ['corr', 'cij', 'c_ij', 'dccm', 'r', 'value']);
-
-  // Format A: Long pair table (res_i, res_j, corr)
-  if (riCol && rjCol && cCol && headers.length <= 5) {
-    const resSet: string[] = [];
-    const pairMap = new Map<string, number>();
-    for (const r of rows) {
-      const a = (r[riCol] ?? '').trim();
-      const b = (r[rjCol] ?? '').trim();
-      const v = Number(r[cCol]);
-      if (!a || !b || !Number.isFinite(v)) continue;
-      if (!resSet.includes(a)) resSet.push(a);
-      if (!resSet.includes(b)) resSet.push(b);
-      const clamped = Math.max(-1, Math.min(1, v));
-      pairMap.set(`${a}|||${b}`, clamped);
-      pairMap.set(`${b}|||${a}`, clamped);
-    }
-    const residues = resSet.slice(0, 60);
-    if (residues.length < 3) return null;
-    const matrix = residues.map((ra, i) =>
-      residues.map((rb, j) => (i === j ? 1 : pairMap.get(`${ra}|||${rb}`) ?? 0))
-    );
-    return { residues, matrix, domains: [] };
-  }
-
-  // Format B: Square N×N correlation matrix (residue, R1, R2, ..., RN)
-  const idCol = headers[0];
-  const valCols = headers.slice(1).slice(0, 60);
-  const residues: string[] = [];
-  const rawRows: number[][] = [];
-  for (const r of rows.slice(0, valCols.length)) {
-    const res = (r[idCol] ?? '').trim();
-    const vals = valCols.map((c) => Number(r[c]));
-    if (!res || vals.some((v) => !Number.isFinite(v))) continue;
-    residues.push(res);
-    rawRows.push(vals.map((v) => Math.max(-1, Math.min(1, v))));
-  }
-  const n = Math.min(residues.length, valCols.length);
-  if (n < 3) return null;
-  const matrix = Array.from({ length: n }, (_, i) =>
-    Array.from({ length: n }, (_, j) => rawRows[i][j])
-  );
-  return { residues: residues.slice(0, n), matrix, domains: [] };
 }

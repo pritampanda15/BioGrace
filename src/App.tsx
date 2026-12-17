@@ -74,17 +74,14 @@ import {
 import {
   detectBestPlotForCsv,
   parseDERows,
-  parseDCCMTable,
   parseDelimitedText,
   parseDoseResponseRows,
   parseDotPlotRows,
   parseEmbeddingRows,
-  parseFELRows,
   parseForestRows,
   parseHeatmapMatrix,
   parsePairXYRows,
   parsePathwayRows,
-  parsePCA3DRows,
   parsePCARows,
   parsePseudotimeRows,
   parseROCRows,
@@ -167,14 +164,6 @@ import { SurvivalKMPlot } from './components/plots/SurvivalKMPlot';
 import { ForestPlotChart } from './components/plots/ForestPlotChart';
 import { ROCPlotChart } from './components/plots/ROCPlotChart';
 import { CorrelationBlandAltmanPlot } from './components/plots/CorrelationBlandAltmanPlot';
-import { FEL3DPlot } from './components/plots/FEL3DPlot';
-import { PCA3DPlot } from './components/plots/PCA3DPlot';
-import { DCCMPlot } from './components/plots/DCCMPlot';
-import {
-  generateDemoDCCMData,
-  generateDemoFELData,
-  generateDemoPCA3DData,
-} from './lib/mdAnalytics';
 import { AntiBarplotCanvas } from './components/plots/AntiBarplotCanvas';
 import { StatAdvisorPanel } from './components/stats/StatAdvisorPanel';
 import { LaymanStatsGuide } from './components/stats/LaymanStatsGuide';
@@ -270,15 +259,7 @@ export function App() {
   const [rocRows, setRocRows] = useState<ROCInputRow[]>(() => generateDemoROCData());
   const [corrRows, setCorrRows] = useState<PairXYRow[]>(() => generateDemoCorrelationData());
   const [corrViewMode, setCorrViewMode] = useState<'correlation' | 'bland-altman'>('correlation');
-  const [felData, setFelData] = useState(() => generateDemoFELData());
-  const [pca3dData, setPca3dData] = useState(() => generateDemoPCA3DData());
-  const [dccmData, setDccmData] = useState(() => generateDemoDCCMData());
-  const [felShowContours, setFelShowContours] = useState(true);
-  const [felShowMesh, setFelShowMesh] = useState(true);
-  const [pca3dDropLines, setPca3dDropLines] = useState(true);
-  const [pca3dTrajectory, setPca3dTrajectory] = useState(true);
-  const [dccmCutoff, setDccmCutoff] = useState(0.25);
-  const [plotGroupTab, setPlotGroupTab] = useState<'de' | 'sc' | 'clinical' | 'md'>('de');
+  const [plotGroupTab, setPlotGroupTab] = useState<'de' | 'sc' | 'clinical'>('de');
   const [deSourceFile, setDeSourceFile] = useState('ifng_macrophage_deseq2.csv');
 
   const [deConfig, setDeConfig] = useState<DEPlotConfig>({
@@ -599,7 +580,6 @@ export function App() {
     if (['umap', 'tsne', 'dotplot', 'pseudotime'].includes(targetPlot)) setPlotGroupTab('sc');
     else if (['dose-response', 'survival', 'forest', 'roc', 'correlation'].includes(targetPlot))
       setPlotGroupTab('clinical');
-    else if (['fel-3d', 'pca-3d', 'dccm'].includes(targetPlot)) setPlotGroupTab('md');
     else setPlotGroupTab('de');
 
     let loadedCount = 0;
@@ -690,27 +670,6 @@ export function App() {
         setCorrRows(rows);
         loadedCount = rows.length;
         detailMsg = `Computed Pearson/Spearman & Bland–Altman on ${rows.length} sample pairs.`;
-      }
-    } else if (targetPlot === 'fel-3d') {
-      const parsedFel = parseFELRows(table);
-      if (parsedFel) {
-        setFelData(parsedFel);
-        loadedCount = parsedFel.xVals.length * parsedFel.yVals.length;
-        detailMsg = `Constructed 3D Free Energy Landscape (${parsedFel.xVals.length}×${parsedFel.yVals.length} grid, ${parsedFel.basins.length} minima basins).`;
-      }
-    } else if (targetPlot === 'pca-3d') {
-      const rows = parsePCA3DRows(table);
-      if (rows.length) {
-        setPca3dData((p) => ({ ...p, rows }));
-        loadedCount = rows.length;
-        detailMsg = `Loaded ${rows.length} 3D PCA conformations across PC1, PC2 & PC3.`;
-      }
-    } else if (targetPlot === 'dccm') {
-      const parsedDccm = parseDCCMTable(table);
-      if (parsedDccm) {
-        setDccmData(parsedDccm);
-        loadedCount = parsedDccm.residues.length;
-        detailMsg = `Loaded ${parsedDccm.residues.length}×${parsedDccm.residues.length} Dynamic Cross-Correlation Matrix.`;
       }
     } else {
       const parsed = parseDERows(table);
@@ -957,12 +916,6 @@ export function App() {
           return <ROCPlotChart rows={rocRows} config={syncedDe} darkMode={darkMode} svgRef={panelSvgRef} onEditField={noopEdit} />;
         case 'correlation':
           return <CorrelationBlandAltmanPlot rows={corrRows} viewMode={corrViewMode} config={syncedDe} darkMode={darkMode} svgRef={panelSvgRef} onEditField={noopEdit} />;
-        case 'fel-3d':
-          return <FEL3DPlot data={felData} config={syncedDe} darkMode={darkMode} showContours={felShowContours} showMeshLines={felShowMesh} svgRef={panelSvgRef} onEditField={noopEdit} />;
-        case 'pca-3d':
-          return <PCA3DPlot data={pca3dData} config={syncedDe} darkMode={darkMode} showDropLines={pca3dDropLines} showTrajectory={pca3dTrajectory} svgRef={panelSvgRef} onEditField={noopEdit} />;
-        case 'dccm':
-          return <DCCMPlot data={dccmData} config={syncedDe} darkMode={darkMode} corrCutoff={dccmCutoff} svgRef={panelSvgRef} onEditField={noopEdit} />;
       }
     },
     [
@@ -1077,9 +1030,6 @@ export function App() {
       setForestRows(generateDemoForestData());
       setRocRows(generateDemoROCData());
       setCorrRows(generateDemoCorrelationData());
-      setFelData(generateDemoFELData());
-      setPca3dData(generateDemoPCA3DData());
-      setDccmData(generateDemoDCCMData());
       setDeSourceFile('ifng_macrophage_deseq2.csv');
       setDeUploadStatus({ fileName: 'Demo dataset', rowCount: 500, isCustom: false });
       notifyUpload('success', 'Restored Built-In Demo Datasets', 'All plots are now displaying the default biological example datasets.');
@@ -1571,12 +1521,12 @@ export function App() {
               </div>
             ) : studio === 'plotter' ? (
               <>
-                {/* Categorized Publication Plot Picker (18 Plots across DE/Bulk, Single-Cell, Clinical & Assays, MD & 3D) */}
+                {/* Categorized Publication Plot Picker (15 Plots across DE/Bulk, Single-Cell, Clinical & Assays) */}
                 <div className="space-y-2.5">
                   <label className="type-label text-[11px] font-semibold uppercase text-[var(--text-tertiary)] block">
-                    Publication Plot Type (18)
+                    Publication Plot Type (15)
                   </label>
-                  <AppleSegmentedControl<'de' | 'sc' | 'clinical' | 'md'>
+                  <AppleSegmentedControl<'de' | 'sc' | 'clinical'>
                     layoutId="plot-group-pill"
                     size="sm"
                     fullWidth
@@ -1584,10 +1534,9 @@ export function App() {
                     value={plotGroupTab}
                     onChange={setPlotGroupTab}
                     options={[
-                      { value: 'de', label: 'DE' },
-                      { value: 'sc', label: 'scRNA' },
-                      { value: 'clinical', label: 'Assays' },
-                      { value: 'md', label: 'MD & 3D' },
+                      { value: 'de', label: 'DE & Bulk' },
+                      { value: 'sc', label: 'Single-Cell' },
+                      { value: 'clinical', label: 'Assays & Stats' },
                     ]}
                   />
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1607,18 +1556,12 @@ export function App() {
                           { id: 'dotplot', label: 'scRNA Dot Plot', title: 'PBMC Canonical Lineage Markers' },
                           { id: 'pseudotime', label: 'Pseudotime Ribbon', title: 'Differentiation Pseudotime Gene Dynamics' },
                         ] as { id: DEPlotType; label: string; title: string }[])
-                      : plotGroupTab === 'clinical'
-                      ? ([
+                      : ([
                           { id: 'dose-response', label: 'IC50 Dose–Response', title: 'Dose–Response Inhibition Curve (4PL Hill Fit)' },
                           { id: 'survival', label: 'Kaplan–Meier Survival', title: 'Kaplan–Meier Overall Survival' },
                           { id: 'forest', label: 'Forest Plot (HR)', title: 'Multivariate Cox Regression Forest Plot' },
                           { id: 'roc', label: 'ROC & AUC Curves', title: 'Biomarker Diagnostic Performance (ROC Curve)' },
                           { id: 'correlation', label: 'Corr / Bland–Altman', title: 'Method Validation Correlation (qPCR vs. RNA-seq)' },
-                        ] as { id: DEPlotType; label: string; title: string }[])
-                      : ([
-                          { id: 'fel-3d', label: '3D Free Energy (FEL)', title: '3D Free Energy Landscape (Kinase Activation · 300 K)' },
-                          { id: 'pca-3d', label: '3D PCA Trajectory', title: '3D Principal Component Analysis (MD Ensemble)' },
-                          { id: 'dccm', label: 'DCCM Cross-Corr', title: 'Dynamic Cross-Correlation Matrix (Kinase Domain)' },
                         ] as { id: DEPlotType; label: string; title: string }[])
                     ).map((item, idx, arr) => {
                       const active = deConfig.plotType === item.id;
@@ -1715,80 +1658,6 @@ export function App() {
                         { value: 'bland-altman', label: 'Bland–Altman' },
                       ]}
                     />
-                  </div>
-                )}
-
-                {/* Contextual Controls for 3D FEL / 3D PCA / DCCM */}
-                {deConfig.plotType === 'fel-3d' && (
-                  <div className="space-y-2.5 pt-3 border-t border-[var(--border-hairline)]">
-                    <div className="type-label text-[11px] font-semibold uppercase text-[var(--text-tertiary)]">
-                      3D Free Energy Surface
-                    </div>
-                    <label className="flex items-center justify-between text-xs cursor-pointer">
-                      <span className="font-medium text-[var(--text-primary)]">Projected 2D Contour Floor</span>
-                      <input
-                        type="checkbox"
-                        checked={felShowContours}
-                        onChange={(e) => setFelShowContours(e.target.checked)}
-                        className="accent-[var(--accent)] w-4 h-4 rounded"
-                      />
-                    </label>
-                    <label className="flex items-center justify-between text-xs cursor-pointer">
-                      <span className="font-medium text-[var(--text-primary)]">3D Surface Mesh Grid</span>
-                      <input
-                        type="checkbox"
-                        checked={felShowMesh}
-                        onChange={(e) => setFelShowMesh(e.target.checked)}
-                        className="accent-[var(--accent)] w-4 h-4 rounded"
-                      />
-                    </label>
-                  </div>
-                )}
-
-                {deConfig.plotType === 'pca-3d' && (
-                  <div className="space-y-2.5 pt-3 border-t border-[var(--border-hairline)]">
-                    <div className="type-label text-[11px] font-semibold uppercase text-[var(--text-tertiary)]">
-                      3D PCA Display Options
-                    </div>
-                    <label className="flex items-center justify-between text-xs cursor-pointer">
-                      <span className="font-medium text-[var(--text-primary)]">Floor Drop-Lines (Depth)</span>
-                      <input
-                        type="checkbox"
-                        checked={pca3dDropLines}
-                        onChange={(e) => setPca3dDropLines(e.target.checked)}
-                        className="accent-[var(--accent)] w-4 h-4 rounded"
-                      />
-                    </label>
-                    <label className="flex items-center justify-between text-xs cursor-pointer">
-                      <span className="font-medium text-[var(--text-primary)]">Trajectory Path Connectors</span>
-                      <input
-                        type="checkbox"
-                        checked={pca3dTrajectory}
-                        onChange={(e) => setPca3dTrajectory(e.target.checked)}
-                        className="accent-[var(--accent)] w-4 h-4 rounded"
-                      />
-                    </label>
-                  </div>
-                )}
-
-                {deConfig.plotType === 'dccm' && (
-                  <div className="space-y-2 pt-3 border-t border-[var(--border-hairline)]">
-                    <div className="flex justify-between text-xs tabular-nums">
-                      <span className="font-medium text-[var(--text-secondary)]">|C(i, j)| Cutoff Filter</span>
-                      <span className="font-semibold text-[var(--text-primary)]">{dccmCutoff.toFixed(2)}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={0.75}
-                      step={0.05}
-                      value={dccmCutoff}
-                      onChange={(e) => setDccmCutoff(Number(e.target.value))}
-                      className="apple-slider"
-                    />
-                    <p className="text-[10.5px] text-[var(--text-tertiary)]">
-                      Mask weak thermal correlations below cutoff to spotlight strong allosteric couplings.
-                    </p>
                   </div>
                 )}
 
@@ -2770,38 +2639,6 @@ export function App() {
                       onEditField={handleOpenPlotEdit}
                     />
                   )}
-                  {deConfig.plotType === 'fel-3d' && (
-                    <FEL3DPlot
-                      data={felData}
-                      config={deConfig}
-                      darkMode={darkMode}
-                      showContours={felShowContours}
-                      showMeshLines={felShowMesh}
-                      svgRef={svgRef}
-                      onEditField={handleOpenPlotEdit}
-                    />
-                  )}
-                  {deConfig.plotType === 'pca-3d' && (
-                    <PCA3DPlot
-                      data={pca3dData}
-                      config={deConfig}
-                      darkMode={darkMode}
-                      showDropLines={pca3dDropLines}
-                      showTrajectory={pca3dTrajectory}
-                      svgRef={svgRef}
-                      onEditField={handleOpenPlotEdit}
-                    />
-                  )}
-                  {deConfig.plotType === 'dccm' && (
-                    <DCCMPlot
-                      data={dccmData}
-                      config={deConfig}
-                      darkMode={darkMode}
-                      corrCutoff={dccmCutoff}
-                      svgRef={svgRef}
-                      onEditField={handleOpenPlotEdit}
-                    />
-                  )}
                 </>
               ) : (
                 <AntiBarplotCanvas
@@ -3078,7 +2915,7 @@ export function App() {
           open={csvGuideOpen}
           onClose={() => setCsvGuideOpen(false)}
           title="CSV Format Guide & Sample Data"
-          subtitle="Downloadable templates & test data for all 39 plot formats (including 3D FEL, 3D PCA, DCCM & 20 journal figures)"
+          subtitle="Downloadable templates & test data for all 36 plot formats (including all 20 journal figures)"
           soundEnabled={soundEnabled}
         >
           <CsvFormatGuide

@@ -189,45 +189,6 @@ export const PlotLaymanExplainer: React.FC<PlotLaymanExplainerProps> = ({
             'Continuous gene expression dynamics along inferred differentiation pseudotime were visualized as smoothed trend curves with 95% confidence ribbons.',
         };
 
-      case 'fel-3d':
-        return {
-          headline: 'Understanding 3D Free Energy Landscapes (MD Simulation)',
-          whatItIs:
-            'A Free Energy Landscape (FEL) maps how frequently a biomolecule visits each conformation along two collective variables (e.g., PC1 & PC2 or RMSD & Rg) and converts probability density into Gibbs free energy ΔG = −kBT ln(P / Pmax) at 300 K.',
-          statsMeaning:
-            'Deep valleys (0–2 kJ/mol) are thermodynamically stable conformational basins (M1, M2, M3) where the protein spends most of its simulation time; ridges (8–14 kJ/mol) represent kinetic transition barriers separating states.',
-          pitfall:
-            'Free energy basins from short or unconverged MD runs can reflect incomplete sampling rather than true equilibrium populations — always check replicate trajectories or enhanced sampling (metadynamics/umbrella sampling) for barrier heights.',
-          methodsSentence:
-            'Two-dimensional free energy landscapes ΔG(PC1, PC2) = −kBT ln(P/Pmax) were reconstructed at 300 K from trajectory probability densities and visualized as 3D surfaces with projected 2D contour basins.',
-        };
-
-      case 'pca-3d':
-        return {
-          headline: 'Reading 3D Principal Component Analysis (MD & Multi-Omics)',
-          whatItIs:
-            '3D PCA projects high-dimensional atomic coordinates (Cα trajectories) or gene profiles onto the top three orthogonal axes of collective variance (PC1, PC2, PC3), revealing conformational subspaces that overlap in 2D.',
-          statsMeaning:
-            'Each axis percentage shows how much total structural motion or sample variance that mode captures. Drop-lines to the PC1–PC2 floor help judge true elevation along PC3, while diamonds mark each state’s centroid.',
-          pitfall:
-            'A 3D perspective can visually make separated clusters appear closer from certain angles — drag to rotate across Isometric, PC1–PC2, and PC1–PC3 views to confirm genuine separation.',
-          methodsSentence:
-            'Essential dynamics were evaluated via 3D principal component analysis across PC1, PC2, and PC3 with conformational state centroids and trajectory connectors.',
-        };
-
-      case 'dccm':
-        return {
-          headline: 'Interpreting Dynamic Cross-Correlation Matrices (DCCM)',
-          whatItIs:
-            'DCCM quantifies how pairs of residues (i, j) move relative to one another across an MD trajectory: +1.0 indicates perfectly concerted motion in the same direction, −1.0 indicates anti-correlated opposing motion, and 0 indicates independent fluctuations.',
-          statsMeaning:
-            'Strong positive blocks along the diagonal reflect rigid secondary-structure elements or domains moving as a unit; off-diagonal negative blocks reveal allosteric hinge or inter-lobe breathing motions. Raising the |Cij| cutoff filters out thermal noise.',
-          pitfall:
-            'DCCM measures linear (parallel/antiparallel) correlations only — orthogonal (90°) concerted motions yield C(i,j) ≈ 0 even when strongly coupled (consider generalized correlation or mutual information for perpendicular couplings).',
-          methodsSentence:
-            'Residue-wise dynamic cross-correlation matrices C(i, j) were computed over Cα fluctuations across the equilibrated trajectory with domain annotations and correlation magnitude filtering.',
-        };
-
       default:
         return {
           headline: 'Reading Publication Differential Expression Plots',
