@@ -430,6 +430,94 @@ S11,9.6,10.1
 S12,10.3,10.9`,
   },
 
+  'fel-3d': {
+    key: 'fel-3d',
+    label: '3D Free Energy Landscape (FEL · GROMACS / MD)',
+    filename: 'sample_fel_3d.csv',
+    compatibleTools: 'GROMACS gmx sham, MDAnalysis, Amber CPPTRAJ, PLUMED',
+    requiredColumns: [
+      { name: 'PC1', aliases: 'RMSD, CV1, x', description: 'First reaction coordinate or principal component (nm / Å)' },
+      { name: 'PC2', aliases: 'Rg, CV2, y', description: 'Second reaction coordinate or principal component' },
+      { name: 'dG (optional)', aliases: 'free_energy, delta_g, energy', description: 'Free energy in kJ/mol. Omit to auto-compute ΔG = −kBT ln(P/Pmax) at 300 K from raw trajectory frames!' },
+    ],
+    tip: 'Upload either a precomputed (PC1, PC2, dG) grid from gmx sham OR raw (PC1, PC2) / (RMSD, Rg) trajectory frames — BioGrace automatically computes the 2D Boltzmann FEL!',
+    sampleCsv: `PC1,PC2,dG
+-2.0,-2.0,9.4
+-1.0,-2.0,6.2
+0.0,-2.0,7.5
+1.0,-2.0,10.8
+2.0,-2.0,12.5
+-2.0,-1.0,4.8
+-1.0,-1.0,0.0
+0.0,-1.0,3.4
+1.0,-1.0,7.2
+2.0,-1.0,11.0
+-2.0,0.0,6.1
+-1.0,0.0,3.2
+0.0,0.0,4.6
+1.0,0.0,3.9
+2.0,0.0,8.2
+-2.0,1.0,10.2
+-1.0,1.0,7.4
+0.0,1.0,4.9
+1.0,1.0,1.6
+2.0,1.0,5.8
+-2.0,2.0,12.8
+-1.0,2.0,11.1
+0.0,2.0,8.9
+1.0,2.0,6.4
+2.0,2.0,9.7`,
+  },
+
+  'pca-3d': {
+    key: 'pca-3d',
+    label: '3D PCA (MD Trajectory / Multi-State Ensemble)',
+    filename: 'sample_pca_3d.csv',
+    compatibleTools: 'GROMACS gmx anaeig, Bio3D pca.xyz(), MDAnalysis, sklearn PCA',
+    requiredColumns: [
+      { name: 'frame', aliases: 'sample, id, name', description: 'Conformation frame or sample ID' },
+      { name: 'group', aliases: 'state, condition, cluster, trajectory', description: 'Conformational state or simulation arm (sphere color)' },
+      { name: 'PC1 / PC2 / PC3', aliases: 'dim1, dim2, dim3', description: 'Top 3 principal component coordinates' },
+    ],
+    tip: 'Drag directly on the 3D scatter to orbit camera angles, or use the Isometric / PC1-PC2 / PC1-PC3 / PC2-PC3 presets before exporting vector SVG or PDF.',
+    sampleCsv: `frame,group,PC1,PC2,PC3
+F01,Apo,-2.4,-1.6,-1.2
+F02,Apo,-2.1,-1.3,-1.5
+F03,Apo,-1.9,-1.5,-1.0
+F04,Apo,-2.5,-1.1,-1.4
+F05,Apo,-2.2,-1.8,-0.9
+F06,Holo,2.1,1.3,1.5
+F07,Holo,2.4,1.1,1.8
+F08,Holo,1.9,1.5,1.4
+F09,Holo,2.5,0.9,1.7
+F10,Holo,2.2,1.4,1.3
+F11,Mutant,0.3,-1.8,1.9
+F12,Mutant,0.6,-2.1,1.6
+F13,Mutant,0.1,-1.6,2.1
+F14,Mutant,0.5,-2.0,1.7
+F15,Mutant,0.2,-1.7,1.8`,
+  },
+
+  dccm: {
+    key: 'dccm',
+    label: 'DCCM (Dynamic Cross-Correlation Matrix)',
+    filename: 'sample_dccm_matrix.csv',
+    compatibleTools: 'Bio3D dccm(), Amber CPPTRAJ matrix correl, MDAnalysis, ProDy',
+    requiredColumns: [
+      { name: 'res_i / res_j / corr', aliases: 'OR square N×N residue matrix', description: 'Supports both Bio3D square N×N correlation CSVs and tidy (res_i, res_j, corr) pair tables with values in [−1, +1]' },
+    ],
+    tip: 'Use the |Cij| Cutoff slider in the sidebar to mask weak thermal fluctuations and spotlight strong concerted (+1) or anti-correlated (−1) allosteric couplings.',
+    sampleCsv: `residue,R1,R2,R3,R4,R5,R6,R7,R8
+R1,1.00,0.86,0.74,0.58,-0.12,-0.54,-0.71,-0.68
+R2,0.86,1.00,0.88,0.65,-0.18,-0.62,-0.76,-0.72
+R3,0.74,0.88,1.00,0.81,-0.08,-0.49,-0.64,-0.60
+R4,0.58,0.65,0.81,1.00,0.24,-0.31,-0.46,-0.42
+R5,-0.12,-0.18,-0.08,0.24,1.00,0.62,0.48,0.39
+R6,-0.54,-0.62,-0.49,-0.31,0.62,1.00,0.84,0.78
+R7,-0.71,-0.76,-0.64,-0.46,0.48,0.84,1.00,0.89
+R8,-0.68,-0.72,-0.60,-0.42,0.39,0.78,0.89,1.00`,
+  },
+
   'stats-tidy': {
     key: 'stats-tidy',
     label: 'Statistical Advisor & Anti-Barplot (Tidy CSV)',

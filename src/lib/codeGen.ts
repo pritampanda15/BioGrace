@@ -117,6 +117,71 @@ ggsave("biograce_${config.plotType}.svg", p, width = ${wMm}, height = ${hMm}, un
 `;
   }
 
+  if (config.plotType === 'fel-3d') {
+    return `# BioGrace Reproducible R Script (3D Free Energy Landscape · ${t.journal.name})
+# Install once: install.packages(c("plotly", "MASS", "readr"))
+library(readr)
+library(MASS)
+library(plotly)
+
+df <- read_csv("${inputFile}", show_col_types = FALSE)
+kBT <- 2.49434 # kJ/mol at 300 K
+
+if (!("dG" %in% names(df))) {
+  kde <- kde2d(df[[1]], df[[2]], n = 40)
+  p_norm <- pmax(kde$z / max(kde$z), exp(-14 / kBT))
+  z_mat <- -kBT * log(p_norm)
+  x_vec <- kde$x; y_vec <- kde$y
+} else {
+  x_vec <- sort(unique(df[[1]])); y_vec <- sort(unique(df[[2]]))
+  z_mat <- matrix(df$dG, nrow = length(x_vec), ncol = length(y_vec))
+}
+
+plot_ly(x = x_vec, y = y_vec, z = z_mat) |>
+  add_surface(contours = list(z = list(show = TRUE, usecolormap = TRUE, project = list(z = TRUE)))) |>
+  layout(
+    title = "${config.title}",
+    scene = list(xaxis = list(title = "${config.xLabel || 'PC1 (nm)'}"), yaxis = list(title = "${config.yLabel || 'PC2 (nm)'}"), zaxis = list(title = "dG (kJ/mol)"))
+  )
+`;
+  }
+
+  if (config.plotType === 'pca-3d') {
+    return `# BioGrace Reproducible R Script (3D PCA · ${t.journal.name})
+# Install once: install.packages(c("plotly", "readr"))
+library(readr)
+library(plotly)
+
+df <- read_csv("${inputFile}", show_col_types = FALSE)
+plot_ly(df, x = ~PC1, y = ~PC2, z = ~PC3, color = ~group,
+        colors = c(${t.palette.colors.slice(0, 5).map((c) => `"${c}"`).join(', ')}),
+        type = "scatter3d", mode = "markers", marker = list(size = 4.5, opacity = 0.88)) |>
+  layout(title = "${config.title}")
+`;
+  }
+
+  if (config.plotType === 'dccm') {
+    return `# BioGrace Reproducible R Script (DCCM · Bio3D / ggplot2 · ${t.journal.name})
+# Install once: install.packages(c("bio3d", "ggplot2", "tidyr", "readr"))
+library(readr)
+library(tidyr)
+library(ggplot2)
+
+df <- read_csv("${inputFile}", show_col_types = FALSE)
+mat_long <- pivot_longer(df, -1, names_to = "res_j", values_to = "cij")
+names(mat_long)[1] <- "res_i"
+
+p <- ggplot(mat_long, aes(x = res_i, y = res_j, fill = cij)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "#2166AC", mid = "#FFFFFF", high = "#B2182B", limits = c(-1, 1), name = "C(i,j)") +
+  coord_fixed() +
+  labs(title = "${config.title}", x = "${config.xLabel || 'Residue Index (i)'}", y = "${config.yLabel || 'Residue Index (j)'}") +
+  ${rBaseTheme}(base_size = ${config.fontSizePt.toFixed(1)}, base_family = "${rFont}")
+
+ggsave("biograce_dccm.pdf", p, width = ${wMm}, height = ${wMm}, units = "mm", device = cairo_pdf${t.transparentBg ? ', bg = "transparent"' : ''})
+`;
+  }
+
   if (config.plotType === 'dotplot') {
     return `# BioGrace Single-Cell Marker Dot Plot (${t.journal.name} · ${t.colormap.name})
 library(ggplot2)
@@ -360,6 +425,88 @@ ax.legend(frameon=False, ncol=3, loc="upper right")
 fig.tight_layout()
 fig.savefig("biograce_${config.plotType}.svg", ${saveArgs})
 fig.savefig("biograce_${config.plotType}.pdf", ${saveArgs})
+`;
+  }
+
+  if (config.plotType === 'fel-3d' || config.plotType === 'pca-3d' || config.plotType === 'dccm') {
+    if (config.plotType === 'fel-3d') {
+      return `# BioGrace Reproducible Python Script (3D Free Energy Landscape · ${t.journal.name})
+# pip install numpy pandas scipy matplotlib
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.stats import gaussian_kde
+
+${rcBlock}
+
+df = pd.read_csv("${inputFile}")
+kBT = 2.49434  # kJ/mol at 300 K
+
+if "dG" in df.columns:
+    piv = df.pivot(index=df.columns[1], columns=df.columns[0], values="dG")
+    X, Y = np.meshgrid(piv.columns.values, piv.index.values)
+    Z = piv.values - np.nanmin(piv.values)
+else:
+    x, y = df.iloc[:, 0].values, df.iloc[:, 1].values
+    X, Y = np.meshgrid(np.linspace(x.min(), x.max(), 40), np.linspace(y.min(), y.max(), 40))
+    kde = gaussian_kde(np.vstack([x, y]))
+    P = kde(np.vstack([X.ravel(), Y.ravel()])).reshape(X.shape)
+    Z = -kBT * np.log(np.clip(P / P.max(), np.exp(-14.0 / kBT), 1.0))
+
+fig = plt.figure(figsize=FIGSIZE, dpi=${t.dpi})
+ax = fig.add_subplot(111, projection="3d")
+surf = ax.plot_surface(X, Y, Z, cmap="${t.colormap.id}", edgecolor="k", linewidth=0.25, alpha=0.92)
+ax.contourf(X, Y, Z, zdir="z", offset=-2.0, cmap="${t.colormap.id}", alpha=0.8)
+ax.set_zlim(-2.0, float(np.nanmax(Z)) + 1.0)
+ax.set_xlabel("${config.xLabel || 'PC1 (nm)'}")
+ax.set_ylabel("${config.yLabel || 'PC2 (nm)'}")
+ax.set_zlabel("ΔG (kJ/mol)")
+ax.set_title("${config.title}", fontweight="bold")
+fig.colorbar(surf, shrink=0.65, aspect=14, label="ΔG (kJ/mol)")
+fig.tight_layout()
+fig.savefig("biograce_fel_3d.pdf", ${saveArgs})
+`;
+    }
+    if (config.plotType === 'pca-3d') {
+      return `# BioGrace Reproducible Python Script (3D PCA · ${t.journal.name})
+import pandas as pd
+import matplotlib.pyplot as plt
+
+${rcBlock}
+
+df = pd.read_csv("${inputFile}")
+pal = [${t.palette.colors.slice(0, 6).map((c) => `"${c}"`).join(', ')}]
+fig = plt.figure(figsize=FIGSIZE, dpi=${t.dpi})
+ax = fig.add_subplot(111, projection="3d")
+for i, (grp, sub) in enumerate(df.groupby("group")):
+    ax.scatter(sub["PC1"], sub["PC2"], sub["PC3"], s=28, color=pal[i % len(pal)], alpha=0.88, label=grp)
+ax.set_xlabel("${config.xLabel || 'PC1'}")
+ax.set_ylabel("${config.yLabel || 'PC2'}")
+ax.set_zlabel("PC3")
+ax.set_title("${config.title}", fontweight="bold")
+ax.legend(frameon=False)
+fig.tight_layout()
+fig.savefig("biograce_pca_3d.pdf", ${saveArgs})
+`;
+    }
+    return `# BioGrace Reproducible Python Script (DCCM · ${t.journal.name})
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+${rcBlock}
+
+df = pd.read_csv("${inputFile}", index_col=0)
+mat = df.values.astype(float)
+fig, ax = plt.subplots(figsize=(FIGSIZE[0], FIGSIZE[0]), dpi=${t.dpi})
+im = ax.imshow(mat, origin="lower", cmap="${t.colormap.id}", vmin=-1.0, vmax=1.0, aspect="equal")
+ax.plot([0, len(mat) - 1], [0, len(mat) - 1], ls="--", lw=0.8, color="#111827", alpha=0.4)
+ax.set_xlabel("${config.xLabel || 'Residue Index (i)'}")
+ax.set_ylabel("${config.yLabel || 'Residue Index (j)'}")
+ax.set_title("${config.title}", fontweight="bold")
+fig.colorbar(im, ax=ax, shrink=0.82, label="Cross-Correlation C(i, j)")
+fig.tight_layout()
+fig.savefig("biograce_dccm.pdf", ${saveArgs})
 `;
   }
 

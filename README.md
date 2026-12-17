@@ -36,10 +36,11 @@ BioGrace eliminates two daily bottlenecks between wet-lab and dry-lab biology in
 ### 1. DE & Single-Cell Publication Plotter
 Stop fighting `ggplot2` and `matplotlib` layouts for hours after finishing `DESeq2`, `edgeR`, `limma`, `Scanpy`, or `Seurat`:
 - **Drag-and-drop CSV/TSV** with automatic tool & column detection (`DESeq2`, `edgeR`, `limma`, `Scanpy`, `Seurat`, `fgsea`, binary UpSet tables).
-- **Fifteen interactive publication chart types (organized into DE/Bulk, Single-Cell, and Assays & Clinical):**
+- **Eighteen interactive publication chart types (organized into DE/Bulk, Single-Cell, Assays & Clinical, and MD & 3D Structural Dynamics):**
   - **DE & Bulk:** Volcano Plot, MA Plot, PCA with 95% Confidence Ellipses, Z-Scored DEG Expression Heatmap, DEG UpSet Plot, Ranked Pathway Lollipop.
   - **Single-Cell:** Interactive **scRNA UMAP & t-SNE** (with FeaturePlot gene overlays, corner-arrow axes, draggable cluster centroids, and Split-by-Condition view), scRNA Marker Dot Plot, Differentiation Pseudotime Ribbon.
   - **Wet-Lab & Clinical Assays:** **4PL Dose–Response / IC₅₀ Curve Fitter**, **Kaplan–Meier Survival + Log-Rank Test + Number-at-Risk Table**, **Forest Plot (HR/OR)**, **Multi-Biomarker ROC & AUROC Curves (Youden J)**, and **Method Correlation (Pearson/Spearman) + Bland–Altman Agreement**.
+  - **MD & 3D Structural Dynamics:** Interactive drag-to-rotate **3D Free Energy Landscape (FEL)** ($\Delta G = -k_B T \ln(P/P_{\max})$ at 300 K with projected 2D contour floor & minima basins), drag-to-rotate **3D PCA Trajectory**, and **Dynamic Cross-Correlation Matrix (DCCM)** with domain annotations & $|C_{ij}|$ cutoff slider.
 - **Plain-English Statistical Explainer:** Every analytical plot includes a layman-friendly biology card explaining what you are looking at, what the live statistics mean (IC₅₀, Hill slope, Log-Rank $p$, AUROC, PC1/PC2%, Bland–Altman bias), common pitfalls to avoid, and a one-click copyable Methods/Legend paragraph.
 - **6 Scientific Journal Presets:**
   - **Nature Portfolio** (`89 / 120 / 183 mm`, open frame, outward ticks)

@@ -103,6 +103,23 @@ export const PLOT_COLUMN_ROLES: Partial<Record<CsvTemplateKey, ColumnRoleSpec[]>
     { targetHeader: 'avg_expr', label: 'Mean Expression', required: true, aliases: ['avg_expr', 'mean', 'scaled', 'expression'] },
     { targetHeader: 'pct_expr', label: '% Cells Expressing', required: true, aliases: ['pct_expr', 'pct', 'percent', 'fraction'] },
   ],
+  'fel-3d': [
+    { targetHeader: 'PC1', label: 'Reaction Coord 1 (PC1 / RMSD)', required: true, aliases: ['pc1', 'pc_1', 'rmsd', 'cv1', 'x'] },
+    { targetHeader: 'PC2', label: 'Reaction Coord 2 (PC2 / Rg)', required: true, aliases: ['pc2', 'pc_2', 'rg', 'cv2', 'y'] },
+    { targetHeader: 'dG', label: 'Free Energy ΔG (optional — auto-KDE if blank)', required: false, aliases: ['dg', 'delta_g', 'free_energy', 'energy', 'z'] },
+  ],
+  'pca-3d': [
+    { targetHeader: 'frame', label: 'Frame / Sample ID', required: false, aliases: ['frame', 'sample', 'id', 'name'] },
+    { targetHeader: 'group', label: 'State / Condition', required: true, aliases: ['group', 'state', 'condition', 'cluster'] },
+    { targetHeader: 'PC1', label: 'PC1 Coordinate', required: true, aliases: ['pc1', 'pc_1', 'dim1', 'x'] },
+    { targetHeader: 'PC2', label: 'PC2 Coordinate', required: true, aliases: ['pc2', 'pc_2', 'dim2', 'y'] },
+    { targetHeader: 'PC3', label: 'PC3 Coordinate', required: true, aliases: ['pc3', 'pc_3', 'dim3', 'z'] },
+  ],
+  dccm: [
+    { targetHeader: 'res_i', label: 'Residue i (long format)', required: true, aliases: ['res_i', 'residue_i', 'i'] },
+    { targetHeader: 'res_j', label: 'Residue j (long format)', required: true, aliases: ['res_j', 'residue_j', 'j'] },
+    { targetHeader: 'corr', label: 'Cross-Correlation C(i,j)', required: true, aliases: ['corr', 'cij', 'c_ij', 'dccm'] },
+  ],
 };
 
 export function guessInitialColumnMapping(
